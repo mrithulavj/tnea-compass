@@ -10,7 +10,9 @@ Many Tamil Nadu engineering colleges have nearly identical names or short forms.
 
 Searching a confusing name shows the look-alikes side by side, with area, district, college code, cutoff and seats filled:
 
-![Searching "ssn" shows SSN next to the two SSM colleges](docs/lookalikes.png)
+![TNEA Compass home page](docs/home.png)
+
+![SSN shown next to the two SSM colleges](docs/lookalikes.png)
 
 ## The Python data pipeline
 
@@ -40,6 +42,10 @@ It also needs `pdftotext` (the `poppler-utils` package).
 
 ## Features
 
+- **Same-name explorer** on the home page: SSN and SSM, SVCE and SVCT, REC and RIT and more, side by side
+- **College pages** with every branch, both years and the OC cutoff trend since 2017
+- **Chance summary** that counts Safe, Target, Dream and Unlikely options and filters by them
+- **Saves your progress** on your own device: cutoff, category, language and list
 - **Look-alike warnings** when searching, and a confirmation step before adding such a college to your list
 - **Cutoff calculator**: Maths + Physics ÷ 2 + Chemistry ÷ 2
 - **2026 closing marks, with 2025 beside them**, by community (OC, BC, BCM, MBC/DNC, SC, SCA, ST), branch and district
@@ -100,7 +106,7 @@ If the college's OC closing mark rose by more than 2 marks over three years, the
 
 ## AI helper and privacy
 
-There is no server and no account. The AI helper is off unless you paste a Gemini API key; the key is not saved, and your question and the matching data rows are sent to Google. AI answers can be wrong, so check them against the cards.
+There is no server and no account. Your cutoff, category, language and list are stored only in your browser. The AI helper is off unless you paste a Gemini API key; the key is not saved, and your question and the matching data rows are sent to Google. AI answers can be wrong, so check them against the cards.
 
 ## Built with
 

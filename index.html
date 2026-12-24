@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f7f2">
-  <meta name="description" content="TNEA counselling helper for Tamil Nadu students. Compare past cutoffs and build your choice list.">
+  <meta name="theme-color" content="#0d2b26">
+  <meta name="description" content="TNEA counselling helper for Tamil Nadu students. Tell similar-named colleges apart, compare past cutoffs and build your choice list.">
   <title>TNEA Compass — TNEA Counselling Helper</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,127 +12,158 @@
   <link rel="stylesheet" href="styles.css">
   <script defer src="vendor/papaparse.min.js"></script>
   <script defer src="app.js"></script>
+  <script defer src="ui.js"></script>
 </head>
 <body>
-  <div class="topline">
-    <a class="brand" href="#" aria-label="TNEA Compass home">
-      <span class="brand-mark">🧭</span>
-      <span><strong>TNEA Compass</strong><small>உங்கள் தேர்வு · Your next step</small></span>
-    </a>
+  <header class="topline">
+    <a class="brand" href="#" aria-label="TNEA Compass home"><span class="brand-mark">🧭</span><strong>TNEA Compass</strong></a>
+    <nav class="top-nav" aria-label="Sections">
+      <a href="#student-panel" data-ta="என் cutoff" data-en="My cutoff">என் cutoff</a>
+      <a href="#namesakes" data-ta="ஒத்த பெயர்கள்" data-en="Same names">ஒத்த பெயர்கள்</a>
+      <a href="#lookup" data-ta="கல்லூரி தேடல்" data-en="Look up">கல்லூரி தேடல்</a>
+    </nav>
     <div class="top-actions">
       <span id="data-status" class="status-pill"><span class="status-dot"></span><span id="status-label">தரவு ஏற்றப்படுகிறது</span></span>
+      <button id="header-list" class="header-list" type="button"><span data-ta="என் பட்டியல்" data-en="My List">என் பட்டியல்</span> <b id="header-count">0</b></button>
       <button id="language-toggle" class="language-toggle" type="button" aria-label="Switch language">English</button>
     </div>
-  </div>
-  <main class="shell">
+  </header>
+
+  <main>
     <section class="hero">
-      <div class="hero-copy">
-        <p class="eyebrow">TNEA 2026 · வழிகாட்டி / COUNSELLING GUIDE</p>
-        <h1>உங்கள் மதிப்பெண்.<br><span>உங்கள் அடுத்த படி.</span></h1>
-        <p class="hero-sub">உங்கள் cutoff-க்கு ஏற்ற கல்லூரிகளைப் பாருங்கள். / Find colleges that match your cutoff.</p>
-      </div>
-      <div class="hero-note"><span class="note-icon">✳</span><span>எளிய வழிகாட்டி<br><b>Simple. Clear. Yours.</b></span></div>
-    </section>
-    <div id="load-error" class="error-banner" hidden role="alert"></div>
-    <section id="data-check" class="panel data-panel" aria-labelledby="data-check-title">
-      <div class="section-heading">
-        <div><p class="eyebrow">முதலில் · FIRST</p><h2 id="data-check-title">தரவு சரிபார்ப்பு <span>/ Data check</span></h2></div>
-        <span id="data-check-badge" class="badge muted">Checking files…</span>
-      </div>
-      <p class="muted-copy">கொடுக்கப்பட்ட CSV கோப்புகளைச் சரிபார்க்கிறோம். / Checking the provided CSV files.</p>
-      <div id="data-check-content" class="data-grid" aria-live="polite">
-        <div class="data-card"><span class="skeleton"></span><span class="skeleton short"></span></div>
-        <div class="data-card"><span class="skeleton"></span><span class="skeleton short"></span></div>
-        <div class="data-card"><span class="skeleton"></span><span class="skeleton short"></span></div>
-      </div>
-      <details class="columns-details"><summary>கண்டறிந்த columns / Detected columns</summary><div id="detected-columns"></div></details>
-      <div id="missing-colleges" class="missing-colleges" hidden></div>
-    </section>
-    <section id="student-panel" class="panel student-panel" aria-labelledby="student-title">
-      <div class="section-heading student-heading">
-        <div><p class="eyebrow">உங்கள் விவரம் · YOUR DETAILS</p><h2 id="student-title">உங்கள் cutoff என்ன? <span>/ Your cutoff?</span></h2></div>
-        <span class="step-badge">01</span>
-      </div>
-      <p class="muted-copy">Cutoff தெரிந்தால் நேரடியாக எழுதுங்கள். இல்லையெனில் மதிப்பெண்களை உள்ளிடுங்கள். / Enter your cutoff or calculate it from your marks.</p>
-      <div class="input-grid">
-        <label class="field"><span>Cutoff / கட்ஆஃப் <small>(200-க்கு) / out of 200</small></span><input id="cutoff-input" type="number" min="0" max="200" step="0.5" inputmode="decimal" placeholder="உ.ம். 188"></label>
-        <div class="or-divider"><span>அல்லது / OR</span></div>
-        <label class="field"><span>கணிதம் / Maths</span><input id="math-input" type="number" min="0" max="100" step="0.5" inputmode="decimal" placeholder="0–100"></label>
-        <label class="field"><span>இயற்பியல் / Physics <small>(½)</small></span><input id="physics-input" type="number" min="0" max="100" step="0.5" inputmode="decimal" placeholder="0–100"></label>
-        <label class="field"><span>வேதியியல் / Chemistry <small>(½)</small></span><input id="chemistry-input" type="number" min="0" max="100" step="0.5" inputmode="decimal" placeholder="0–100"></label>
-      </div>
-      <div class="calc-row"><span id="calculated-cutoff" aria-live="polite">கணக்கீடு: — / Calculated: —</span><span>Maths + Physics ÷ 2 + Chemistry ÷ 2</span></div>
-      <div class="field community-field">
-        <label for="category-select">சமூகப் பிரிவு / Community category</label>
-        <select id="category-select">
-          <option value="OC">OC — Open Competition / பொதுப் போட்டி</option>
-          <option value="BC" selected>BC — Backward Class / பிற்படுத்தப்பட்டோர்</option>
-          <option value="BCM">BCM — Backward Class Muslim / பிற்படுத்தப்பட்ட முஸ்லிம்</option>
-          <option value="MBC">MBC/DNC — Most Backward & Denotified / மிகவும் பிற்படுத்தப்பட்டோர்</option>
-          <option value="SC">SC — Scheduled Caste / பட்டியல் சாதி</option>
-          <option value="SCA">SCA — Arunthathiyar / அருந்ததியர்</option>
-          <option value="ST">ST — Scheduled Tribe / பழங்குடியினர்</option>
-        </select>
-      </div>
-      <div class="optional-title"><span>விருப்பம் · OPTIONAL</span><span>பின்னர் மாற்றலாம் / You can change these later</span></div>
-      <div class="optional-grid">
-        <label class="field"><span>மாவட்டம் / District</span><select id="district-select"><option value="">எல்லா மாவட்டங்களும் / All districts</option></select></label>
-        <label class="field"><span>கிளை / Branch</span><select id="branch-select"><option value="">எல்லா கிளைகளும் / All branches</option></select></label>
-        <label class="field"><span>கல்லூரி வகை / College type</span><select id="type-select"><option value="">Any / எதுவும்</option><option value="government">அரசு / Government & University</option><option value="autonomous">Autonomous / தன்னாட்சி</option><option value="non-autonomous">Non-autonomous / தன்னாட்சி அல்ல</option></select></label>
-      </div>
-      <button id="show-results" class="button primary wide" type="button"><span>எனக்கான கல்லூரிகளைப் பார் / Show my matches</span><span aria-hidden="true">→</span></button>
-      <p id="input-message" class="input-message" aria-live="polite"></p>
-    </section>
-    <section id="results-section" class="results-section" hidden>
-      <div class="results-title-row">
-        <div><p class="eyebrow">உங்களுக்கான விருப்பங்கள் · YOUR MATCHES</p><h2 id="results-title">கல்லூரி cutoffs</h2><p id="results-summary" class="muted-copy"></p></div>
-        <button id="edit-details" class="button secondary" type="button">விவரங்களை மாற்று / Edit</button>
-      </div>
-      <div class="callout blue-callout"><span class="callout-icon">i</span><span>இவை 2026-ல் நடந்த சேர்க்கையின் cutoff-கள் மட்டுமே; அடுத்த ஆண்டு உறுதி அல்ல. / These are past cutoffs, not a promise of admission.</span></div>
-      <div id="alias-warning" class="callout warning-callout" hidden role="status"></div>
-      <div id="disambiguation" class="panel disambiguation" hidden></div>
-      <div class="filters panel">
-        <label class="search-field"><span aria-hidden="true">⌕</span><input id="search-input" type="search" autocomplete="off" placeholder="கல்லூரி, சுருக்கம் தேடுங்கள் / Search colleges or short name" aria-label="Search college names and aliases"></label>
-        <div class="filter-row">
-          <label class="compact-field"><span>மாவட்டம் / District</span><select id="filter-district"><option value="">All districts</option></select></label>
-          <label class="compact-field"><span>கிளை / Branch</span><select id="filter-branch"><option value="">All branches</option></select></label>
-          <label class="compact-field"><span>வகை / Type</span><select id="filter-type"><option value="">All</option><option value="government">Government / அரசு</option><option value="autonomous">Autonomous</option><option value="non-autonomous">Non-autonomous</option></select></label>
-          <label class="compact-field"><span>வாய்ப்பு / Chance</span><select id="filter-chance"><option value="">எல்லா வாய்ப்புகளும் / All chances</option><option value="Safe">பாதுகாப்பான / Safe</option><option value="Target">இலக்கு / Target</option><option value="Dream">கனவு / Dream</option><option value="Unlikely">வாய்ப்பு குறைவு / Unlikely</option><option value="No data">தரவு இல்லை / No data</option></select></label>
-          <label class="compact-field"><span>வரிசை / Sort</span><select id="sort-select"><option value="margin">Margin அதிகம் முதல் / Margin: high to low</option><option value="closing">Cutoff அதிகம் முதல் / Closing mark: high to low</option></select></label>
+      <div class="shell hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow" data-ta="TNEA 2026 கலந்தாய்வு வழிகாட்டி" data-en="TNEA 2026 counselling guide">TNEA 2026 கலந்தாய்வு வழிகாட்டி</p>
+          <h1><span data-ta="சரியான கல்லூரி." data-en="The right college.">சரியான கல்லூரி.</span><br><em data-ta="சரியான code." data-en="The right code.">சரியான code.</em></h1>
+          <p class="hero-sub" data-ta="SSN வேறு, SSM வேறு. பெயரைப் பார்த்துக் குழம்பாமல், உங்கள் cutoff-க்கு ஏற்ற கல்லூரிகளைத் தேர்ந்தெடுங்கள்." data-en="SSN is not SSM. Don't let similar names mislead you. Find the colleges your cutoff can reach.">SSN வேறு, SSM வேறு. பெயரைப் பார்த்துக் குழம்பாமல், உங்கள் cutoff-க்கு ஏற்ற கல்லூரிகளைத் தேர்ந்தெடுங்கள்.</p>
+          <ul class="hero-stats" id="hero-stats" aria-label="Data coverage"></ul>
         </div>
-      </div>
-      <div class="results-meta"><span id="result-count"></span><button id="list-toggle" class="button secondary" type="button">என் பட்டியல் / My List <b id="my-list-count">0</b></button></div>
-      <div id="results-list" class="results-list"></div>
-      <button id="load-more" class="button secondary wide load-more" type="button" hidden>மேலும் காட்டு / Show more</button>
-      <div class="disclaimer">
-        <p><b>குறிப்பு / Please note</b><br>Past cutoffs do not guarantee admission. Confirm on <a href="https://tneaonline.org" target="_blank" rel="noopener">tneaonline.org</a>. 2026 cutoffs are calculated from the official <a href="https://www.tneaonline.org" target="_blank" rel="noopener">TNEA</a> allotment lists. 2025 and earlier data is via <a href="https://tneahelp.in" target="_blank" rel="noopener">TNEAhelp</a>.</p>
-        <p>These are general counselling cutoffs. The 7.5% government-school quota and special categories have separate lists and are not covered unless included in these data files. / இவை பொதுக் கலந்தாய்வு cutoffs. 7.5% அரசு பள்ளி ஒதுக்கீடு, சிறப்புப் பிரிவுகள் தனிப் பட்டியலில் வரும்.</p>
+
+        <section id="student-panel" class="student-panel" aria-labelledby="student-title">
+          <h2 id="student-title" data-ta="உங்கள் cutoff என்ன?" data-en="What is your cutoff?">உங்கள் cutoff என்ன?</h2>
+          <div class="score-row">
+            <input id="cutoff-input" type="number" min="0" max="200" step="0.5" inputmode="decimal" placeholder="188" aria-labelledby="student-title">
+            <span>/ 200</span>
+          </div>
+          <details class="fold">
+            <summary data-ta="மதிப்பெண்களில் இருந்து கணக்கிடு" data-en="Calculate it from my marks">மதிப்பெண்களில் இருந்து கணக்கிடு</summary>
+            <div class="marks-grid">
+              <label class="field"><span data-ta="கணிதம்" data-en="Maths">கணிதம்</span><input id="math-input" type="number" min="0" max="100" step="0.5" inputmode="decimal" placeholder="0–100"></label>
+              <label class="field"><span data-ta="இயற்பியல்" data-en="Physics">இயற்பியல்</span><input id="physics-input" type="number" min="0" max="100" step="0.5" inputmode="decimal" placeholder="0–100"></label>
+              <label class="field"><span data-ta="வேதியியல்" data-en="Chemistry">வேதியியல்</span><input id="chemistry-input" type="number" min="0" max="100" step="0.5" inputmode="decimal" placeholder="0–100"></label>
+            </div>
+            <p class="hint"><span id="calculated-cutoff" aria-live="polite"></span> · Maths + Physics ÷ 2 + Chemistry ÷ 2</p>
+          </details>
+          <div class="field">
+            <label for="category-select" data-ta="சமூகப் பிரிவு" data-en="Community category">சமூகப் பிரிவு</label>
+            <select id="category-select">
+              <option value="OC" data-ta="OC — பொதுப் போட்டி" data-en="OC — Open Competition">OC — பொதுப் போட்டி</option>
+              <option value="BC" selected data-ta="BC — பிற்படுத்தப்பட்டோர்" data-en="BC — Backward Class">BC — பிற்படுத்தப்பட்டோர்</option>
+              <option value="BCM" data-ta="BCM — பிற்படுத்தப்பட்ட முஸ்லிம்" data-en="BCM — Backward Class Muslim">BCM — பிற்படுத்தப்பட்ட முஸ்லிம்</option>
+              <option value="MBC" data-ta="MBC/DNC — மிகவும் பிற்படுத்தப்பட்டோர்" data-en="MBC/DNC — Most Backward">MBC/DNC — மிகவும் பிற்படுத்தப்பட்டோர்</option>
+              <option value="SC" data-ta="SC — பட்டியல் சாதி" data-en="SC — Scheduled Caste">SC — பட்டியல் சாதி</option>
+              <option value="SCA" data-ta="SCA — அருந்ததியர்" data-en="SCA — Arunthathiyar">SCA — அருந்ததியர்</option>
+              <option value="ST" data-ta="ST — பழங்குடியினர்" data-en="ST — Scheduled Tribe">ST — பழங்குடியினர்</option>
+            </select>
+          </div>
+          <details class="fold">
+            <summary data-ta="மாவட்டம், கிளை, கல்லூரி வகை (விருப்பம்)" data-en="District, branch, college type (optional)">மாவட்டம், கிளை, கல்லூரி வகை (விருப்பம்)</summary>
+            <div class="optional-grid">
+              <label class="field"><span data-ta="மாவட்டம்" data-en="District">மாவட்டம்</span><select id="district-select"><option value=""></option></select></label>
+              <label class="field"><span data-ta="கிளை" data-en="Branch">கிளை</span><select id="branch-select"><option value=""></option></select></label>
+              <label class="field"><span data-ta="கல்லூரி வகை" data-en="College type">கல்லூரி வகை</span><select id="type-select"><option value="" data-ta="எதுவும்" data-en="Any">எதுவும்</option><option value="government" data-ta="அரசு / பல்கலைக்கழகம்" data-en="Government & University">அரசு</option><option value="autonomous" data-ta="தன்னாட்சி" data-en="Autonomous">தன்னாட்சி</option><option value="non-autonomous" data-ta="தன்னாட்சி அல்ல" data-en="Non-autonomous">தன்னாட்சி அல்ல</option></select></label>
+            </div>
+          </details>
+          <button id="show-results" class="button accent wide" type="button"><span data-ta="எனக்கான கல்லூரிகளைப் பார்" data-en="Show my colleges">எனக்கான கல்லூரிகளைப் பார்</span><span aria-hidden="true">→</span></button>
+          <p id="input-message" class="input-message" aria-live="polite"></p>
+        </section>
       </div>
     </section>
-    <section id="my-list-section" class="panel my-list-panel" hidden>
-      <div class="section-heading">
-        <div><p class="eyebrow">உங்கள் விருப்ப வரிசை · YOUR CHOICE ORDER</p><h2>என் பட்டியல் <span>/ My List</span></h2></div>
-        <button id="close-my-list" class="icon-button" type="button" aria-label="Close list">×</button>
-      </div>
-      <div class="callout blue-callout"><span class="callout-icon">i</span><span>உங்களுக்கு மிகவும் பிடித்ததை முதலில் வையுங்கள். உங்களுக்கு தகுதியானவற்றில் மேலே உள்ளதை allot செய்வார்கள். Dream, Target, Safe கலந்து வையுங்கள்; சில Safe தேர்வுகளை கடைசியில் வையுங்கள். / Order by YOUR preference. Allotment gives the highest-ranked option your marks qualify for. Mix Dream, Target and Safe; keep a few Safe choices near the end.</span></div>
-      <div id="list-warning" class="callout warning-callout" hidden></div>
-      <p id="list-empty" class="empty-state">கல்லூரியைச் சேர்க்க “Add to My List” அழுத்துங்கள். / Use “Add to My List” on a college card.</p>
-      <ol id="my-list-items" class="my-list-items"></ol>
-      <p class="code-note"><b>குறியீட்டை எப்போதும் சரிபார்க்கவும் / Always check the code.</b><br>On the TNEA choice-filling page you choose colleges by code. Always check the code.</p>
-      <div class="list-actions"><button id="export-csv" class="button secondary" type="button">CSV பதிவிறக்கு / Export CSV</button><button id="print-list" class="button primary" type="button">அச்சிடு / Print list</button></div>
-    </section>
+
+    <div class="shell">
+      <div id="load-error" class="error-banner" hidden role="alert"></div>
+
+      <section id="results-section" class="results-section" hidden>
+        <div class="section-title">
+          <div><h2 data-ta="உங்களுக்கான கல்லூரிகள்" data-en="Your colleges">உங்களுக்கான கல்லூரிகள்</h2><p id="results-summary" class="muted-copy"></p></div>
+          <button id="edit-details" class="button secondary" type="button" data-ta="விவரங்களை மாற்று" data-en="Edit details">விவரங்களை மாற்று</button>
+        </div>
+        <div id="chance-tiles" class="chance-tiles" role="group" aria-label="Filter by chance"></div>
+        <div id="alias-warning" class="callout warning-callout" hidden role="status"></div>
+        <div id="disambiguation" class="disambiguation" hidden></div>
+        <div class="filters">
+          <label class="search-field"><span aria-hidden="true">⌕</span><input id="search-input" type="search" autocomplete="off" data-ph-ta="கல்லூரி, சுருக்கப் பெயர், ஊர் தேடுங்கள்" data-ph-en="Search college, short name or district" aria-label="Search colleges"></label>
+          <div class="filter-row">
+            <label class="compact-field"><span data-ta="மாவட்டம்" data-en="District">மாவட்டம்</span><select id="filter-district"><option value=""></option></select></label>
+            <label class="compact-field"><span data-ta="கிளை" data-en="Branch">கிளை</span><select id="filter-branch"><option value=""></option></select></label>
+            <label class="compact-field"><span data-ta="வகை" data-en="Type">வகை</span><select id="filter-type"><option value="" data-ta="அனைத்தும்" data-en="All">அனைத்தும்</option><option value="government" data-ta="அரசு" data-en="Government">அரசு</option><option value="autonomous" data-ta="தன்னாட்சி" data-en="Autonomous">தன்னாட்சி</option><option value="non-autonomous" data-ta="தன்னாட்சி அல்ல" data-en="Non-autonomous">தன்னாட்சி அல்ல</option></select></label>
+            <label class="compact-field"><span data-ta="வாய்ப்பு" data-en="Chance">வாய்ப்பு</span><select id="filter-chance"><option value="" data-ta="அனைத்தும்" data-en="All">அனைத்தும்</option><option value="Safe" data-ta="பாதுகாப்பான" data-en="Safe">Safe</option><option value="Target" data-ta="இலக்கு" data-en="Target">Target</option><option value="Dream" data-ta="கனவு" data-en="Dream">Dream</option><option value="Unlikely" data-ta="வாய்ப்பு குறைவு" data-en="Unlikely">Unlikely</option><option value="No data" data-ta="தரவு இல்லை" data-en="No data">No data</option></select></label>
+            <label class="compact-field"><span data-ta="வரிசை" data-en="Sort by">வரிசை</span><select id="sort-select"><option value="reach" data-ta="சிறந்தவை முதலில்" data-en="Best within reach">Best within reach</option><option value="margin" data-ta="பாதுகாப்பானவை முதலில்" data-en="Safest first">Safest first</option><option value="closing" data-ta="Cutoff: அதிகம் முதல்" data-en="Cutoff: high to low">Cutoff</option></select></label>
+          </div>
+        </div>
+        <div class="results-meta"><span id="result-count"></span><button id="list-toggle" class="button secondary" type="button"><span data-ta="என் பட்டியல்" data-en="My List">என் பட்டியல்</span> <b id="my-list-count">0</b></button></div>
+        <div id="results-list" class="results-list"></div>
+        <button id="load-more" class="button secondary wide load-more" type="button" hidden data-ta="மேலும் காட்டு" data-en="Show more">மேலும் காட்டு</button>
+      </section>
+
+      <section id="my-list-section" class="panel my-list-panel" hidden>
+        <div class="section-title">
+          <h2 data-ta="என் விருப்ப வரிசை" data-en="My choice list">என் விருப்ப வரிசை</h2>
+          <button id="close-my-list" class="icon-button" type="button" aria-label="Close list">×</button>
+        </div>
+        <div class="callout blue-callout"><span class="callout-icon">i</span><span data-ta="மிகவும் பிடித்ததை முதலில் வையுங்கள். Dream, Target, Safe கலந்து வையுங்கள்; சில Safe தேர்வுகளை கடைசியில் வையுங்கள்." data-en="Put what you want most first. Allotment gives the highest choice your marks qualify for. Mix Dream, Target and Safe, and keep a few Safe choices near the end."></span></div>
+        <div id="list-warning" class="callout warning-callout" hidden></div>
+        <p id="list-empty" class="empty-state" data-ta="இன்னும் எதுவும் சேர்க்கவில்லை. கல்லூரி அட்டையில் “+” அழுத்துங்கள்." data-en="Nothing here yet. Use “+ Add” on a college card."></p>
+        <ol id="my-list-items" class="my-list-items"></ol>
+        <p class="code-note" data-ta="Choice filling-ல் கல்லூரியை code மூலம் தேர்ந்தெடுப்பீர்கள். Code-ஐ எப்போதும் சரிபார்க்கவும்." data-en="On the TNEA choice-filling page you pick colleges by code. Always check the code."></p>
+        <div class="list-actions"><button id="export-csv" class="button secondary" type="button" data-ta="CSV பதிவிறக்கு" data-en="Export CSV"></button><button id="print-list" class="button primary" type="button" data-ta="அச்சிடு" data-en="Print list"></button></div>
+      </section>
+
+      <section id="namesakes" class="block" aria-labelledby="namesakes-title">
+        <p class="eyebrow" data-ta="குழப்பும் பெயர்கள்" data-en="Easy to mix up">குழப்பும் பெயர்கள்</p>
+        <h2 id="namesakes-title" data-ta="ஒரே மாதிரி பெயர். வேறு வேறு கல்லூரி." data-en="Similar names. Different colleges.">ஒரே மாதிரி பெயர். வேறு வேறு கல்லூரி.</h2>
+        <div id="namesake-tabs" class="chips" role="group"></div>
+        <div id="namesake-cards" class="college-tiles" aria-live="polite"></div>
+      </section>
+
+      <section id="lookup" class="block" aria-labelledby="lookup-title">
+        <p class="eyebrow" data-ta="ஆராயுங்கள்" data-en="Research">ஆராயுங்கள்</p>
+        <h2 id="lookup-title" data-ta="எந்தக் கல்லூரியையும் பாருங்கள்" data-en="Look up any college">எந்தக் கல்லூரியையும் பாருங்கள்</h2>
+        <p class="muted-copy" data-ta="அனைத்துக் கிளைகள், 2025–2026 cutoff, 2017 முதல் போக்கு." data-en="Every branch, 2025 and 2026 cutoffs, and the trend since 2017.">அனைத்துக் கிளைகள், 2025–2026 cutoff, 2017 முதல் போக்கு.</p>
+        <label class="search-field big"><span aria-hidden="true">⌕</span><input id="lookup-input" type="search" autocomplete="off" data-ph-ta="உ.ம். PSG, Velammal, Madurai, 2712" data-ph-en="e.g. PSG, Velammal, Madurai, 2712" aria-label="Look up a college"></label>
+        <div id="lookup-results" class="college-tiles" aria-live="polite"></div>
+      </section>
+
+      <footer class="about">
+        <p data-ta="பழைய cutoff-கள் சேர்க்கைக்கு உத்தரவாதம் அல்ல. tneaonline.org-ல் உறுதிப்படுத்துங்கள்." data-en="Past cutoffs do not guarantee admission. Confirm on tneaonline.org."></p>
+        <p>2026 cutoffs are calculated from the official <a href="https://www.tneaonline.org" target="_blank" rel="noopener">TNEA</a> allotment lists. 2025 and earlier data is via <a href="https://tneahelp.in" target="_blank" rel="noopener">TNEAhelp</a>. The 7.5% government-school quota and special categories are not covered.</p>
+        <details class="fold"><summary data-ta="தரவு பற்றி" data-en="About the data">தரவு பற்றி</summary>
+          <span id="data-check-badge" class="badge">…</span>
+          <div id="data-check-content" class="data-grid"></div>
+          <details class="columns-details"><summary>Columns</summary><div id="detected-columns"></div></details>
+          <div id="missing-colleges" class="missing-colleges" hidden></div>
+        </details>
+      </footer>
+    </div>
   </main>
-  <button id="chat-launcher" class="chat-launcher" type="button" aria-label="Open AI helper"><span>✦</span><span>AI உதவி<br><small>Ask Compass</small></span></button>
+
+  <div id="drawer" class="drawer-backdrop" hidden>
+    <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+      <button id="drawer-close" class="icon-button drawer-close" type="button" aria-label="Close">×</button>
+      <div id="drawer-body"></div>
+    </aside>
+  </div>
+
+  <button id="chat-launcher" class="chat-launcher" type="button" aria-label="Open AI helper"><span>✦</span><span class="chat-label" data-ta="AI உதவி" data-en="Ask AI">AI உதவி</span></button>
   <aside id="chat-panel" class="chat-panel" hidden aria-label="AI helper">
-    <div class="chat-header"><div><b>Compass உதவி</b><small>Gemini · உங்கள் கேள்விகள் / Your questions</small></div><button id="close-chat" class="icon-button" type="button" aria-label="Close chat">×</button></div>
+    <div class="chat-header"><div><b>Compass AI</b><small>Gemini</small></div><button id="close-chat" class="icon-button" type="button" aria-label="Close chat">×</button></div>
     <div id="chat-messages" class="chat-messages" aria-live="polite"><div class="chat-bubble assistant-bubble">வணக்கம்! உங்கள் cutoff, category, college அல்லது மாவட்டத்தைப் பற்றி கேளுங்கள். / Ask about your cutoff, category, college, or district.</div></div>
-    <label class="api-key-field"><span>Gemini API key (இந்த session-ல் மட்டும் / this session only)</span><input id="api-key" type="password" autocomplete="off" placeholder="Paste your Gemini API key"></label>
-    <form id="chat-form" class="chat-form"><textarea id="chat-input" rows="2" placeholder="உங்கள் கேள்வியை எழுதுங்கள் / Type your question" required></textarea><button type="submit" class="button primary" aria-label="Send question">↑</button></form>
-    <p class="chat-footnote">உங்கள் கேள்விக்கு ஏற்ற சில CSV வரிகள் மட்டுமே அனுப்பப்படும். / Only relevant CSV rows are sent.</p>
+    <label class="api-key-field"><span>Gemini API key (this session only)</span><input id="api-key" type="password" autocomplete="off" placeholder="Paste your Gemini API key"></label>
+    <form id="chat-form" class="chat-form"><textarea id="chat-input" rows="2" data-ph-ta="உங்கள் கேள்வி" data-ph-en="Type your question" required></textarea><button type="submit" class="button primary" aria-label="Send question">↑</button></form>
+    <p class="chat-footnote">Only the relevant rows are sent.</p>
   </aside>
   <div id="confirm-dialog" class="dialog-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="confirm-title">
-    <div class="confirm-card"><p class="eyebrow">சரிபார்க்கவும் · PLEASE CONFIRM</p><h2 id="confirm-title">இதுதானா? / Is this the one?</h2><p id="confirm-message"></p><div class="dialog-actions"><button id="confirm-cancel" class="button secondary" type="button">இல்லை / No</button><button id="confirm-add" class="button primary" type="button">ஆம், சேர் / Yes, add</button></div></div>
+    <div class="confirm-card"><h2 id="confirm-title" data-ta="இதுதானா?" data-en="Is this the one?">இதுதானா?</h2><p id="confirm-message"></p><div class="dialog-actions"><button id="confirm-cancel" class="button secondary" type="button" data-ta="இல்லை" data-en="No">இல்லை</button><button id="confirm-add" class="button primary" type="button" data-ta="ஆம், சேர்" data-en="Yes, add">ஆம், சேர்</button></div></div>
   </div>
-  <footer class="site-footer"><span>🧭 TNEA Compass</span><span>தமிழ்நாட்டு மாணவர்களுக்காக / Made for Tamil Nadu students</span></footer>
 </body>
 </html>
