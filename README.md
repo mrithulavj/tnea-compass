@@ -88,8 +88,6 @@ If the college's OC closing mark rose by more than 2 marks over three years, the
 | `oc_trend_2017_2025.csv` | OC closing marks, 2017–2026 | TNEAhelp, plus official lists for 2026 |
 | `tn_engineering_colleges_master.csv` | 447 colleges: district, address, type | TNEAhelp |
 
-`scripts/scrape_tneahelp_cutoffs.py` is the earlier scraper for the TNEAhelp pages. [TNEAhelp's terms](https://tneahelp.in/terms.php) do not allow scraping or bulk extraction, so do not run it without their permission.
-
 ## Limitations
 
 - **Past cutoffs do not guarantee admission.** Always confirm the college code and details on [tneaonline.org](https://tneaonline.org).
