@@ -1,6 +1,6 @@
 # TNEA Compass · TNEA திசைகாட்டி
 
-**A Python web scraping project: similar college names shouldn't cost a student their seat.**
+**A Python data-extraction project: similar college names shouldn't cost a student their seat.**
 
 TNEA Compass is a Tamil + English cutoff dashboard for Tamil Nadu engineering admissions (TNEA). It helps students, especially first-generation applicants without paid counselling, tell look-alike colleges apart before they fill in their choice list.
 
@@ -12,30 +12,37 @@ Searching a confusing name shows the look-alikes side by side, with area, distri
 
 ![Searching "ssn" shows SSN next to the two SSM colleges](docs/lookalikes.png)
 
-## The web scraping pipeline
+## The Python data pipeline
 
-Cutoffs are spread over hundreds of separate college pages, which makes comparing look-alike colleges slow. [`scripts/scrape_tneahelp_cutoffs.py`](scripts/scrape_tneahelp_cutoffs.py) is written to gather them into two CSV files that the dashboard reads.
+[`scripts/fetch_2026_allotments.py`](scripts/fetch_2026_allotments.py) downloads the official TNEA 2026 allotment lists and turns about 127,000 rows of PDF tables into the dataset the dashboard reads.
 
 ```
-college list (CSV) → requests → BeautifulSoup parsing → CSV datasets → dashboard
+official PDFs → requests → pdftotext / pdfplumber → validation → CSV datasets → dashboard
 ```
 
-| Step | What the scraper does |
+| Step | What the script does |
 | --- | --- |
-| Input | Reads each college's page URL from `tn_engineering_colleges_master.csv` |
-| Fetch | Downloads pages with `requests`, with a 30-second timeout and a 2-second pause between requests |
-| Parse | Uses `BeautifulSoup` to find the college code, the 2025 community-wise table and the 2017–2025 OC trend table |
-| Clean | Splits branch code from branch name and filled seats from total seats; leaves non-numeric marks blank |
-| Errors | Logs a failed college and carries on with the rest |
-| Output | Writes `cutoffs_2025_by_category.csv` and `oc_trend_2017_2025.csv` |
+| Download | Gets the three general academic round lists and the seat matrix from `static.tneaonline.org` |
+| Parse | Reads each allotment row, and takes new college and branch names from the seat matrix |
+| Validate | Stops if a row is missing, out of order or has an unknown community |
+| Calculate | Takes the lowest mark allotted per college, branch and community across the three rounds |
+| Privacy | Keeps the PDFs, which list application numbers, out of the repository and writes only totals |
 
-**Tech:** Python, requests, BeautifulSoup, csv and regular expressions for the data; HTML, CSS and JavaScript for the dashboard.
+```bash
+pip install -r requirements.txt
+```
+
+```bash
+python3 scripts/fetch_2026_allotments.py
+```
+
+It also needs `pdftotext` (the `poppler-utils` package).
 
 ## Features
 
 - **Look-alike warnings** when searching, and a confirmation step before adding such a college to your list
 - **Cutoff calculator**: Maths + Physics ÷ 2 + Chemistry ÷ 2
-- **2025 closing marks** by community (OC, BC, BCM, MBC/DNC, SC, SCA, ST), branch and district
+- **2026 closing marks, with 2025 beside them**, by community (OC, BC, BCM, MBC/DNC, SC, SCA, ST), branch and district
 - **Safe / Target / Dream / Unlikely** labels, adjusted by the 3-year OC cutoff trend
 - **My List**: up to 25 choices, reorder, print or export to CSV
 - **Tamil and English** interface, usable on a phone
@@ -61,7 +68,7 @@ Then open http://localhost:8000. It can also be hosted as is on GitHub Pages (Se
 
 ## How the chance label works
 
-`margin = your cutoff − 2025 closing mark` for your community.
+`margin = your cutoff − 2026 closing mark` for your community.
 
 | Margin | Label |
 | --- | --- |
@@ -74,31 +81,23 @@ If the college's OC closing mark rose by more than 2 marks over three years, the
 
 ## Data
 
-| File | Contents |
-| --- | --- |
-| `tn_engineering_colleges_master.csv` | 447 colleges: district, address, type, source link |
-| `cutoffs_2025_by_category.csv` | 23,114 rows: 2025 closing marks and seats by branch and community |
-| `oc_trend_2017_2025.csv` | 22,161 rows: OC closing marks, 2017–2025 |
+| File | Contents | Source |
+| --- | --- | --- |
+| `cutoffs_2026_by_category.csv` | 23,338 rows, 419 colleges | Official TNEA 2026 allotment lists |
+| `cutoffs_2025_by_category.csv` | 23,114 rows of 2025 closing marks and seats | TNEAhelp |
+| `oc_trend_2017_2025.csv` | OC closing marks, 2017–2026 | TNEAhelp, plus official lists for 2026 |
+| `tn_engineering_colleges_master.csv` | 447 colleges: district, address, type | TNEAhelp |
 
-The data was compiled from TNEA allotment statistics via [TNEAhelp](https://tneahelp.in).
-
-To run the scraper, use the repository root and check the site's terms first. It overwrites the two cutoff files, and it depends on the site's current page layout.
-
-```bash
-pip install -r requirements.txt
-```
-
-```bash
-python3 scripts/scrape_tneahelp_cutoffs.py
-```
+`scripts/scrape_tneahelp_cutoffs.py` is the earlier scraper for the TNEAhelp pages. [TNEAhelp's terms](https://tneahelp.in/terms.php) do not allow scraping or bulk extraction, so do not run it without their permission.
 
 ## Limitations
 
 - **Past cutoffs do not guarantee admission.** Always confirm the college code and details on [tneaonline.org](https://tneaonline.org).
-- The data is third-party and has not been verified row by row against the official portal.
-- 27 of the 447 colleges have no 2025 cutoff data, and many community-wise marks are blank.
-- The 7.5% government-school quota and special categories are not covered.
-- Some districts are inferred from the address.
+- 2026 marks come from provisional allotment lists for rounds 1–3. Supplementary counselling, the 7.5% government-school quota, vocational and special categories are not included.
+- 2025 and 2026 come from different sources, so compare year-to-year changes with caution.
+- 15 colleges in the 2025 data, including SSN, are not in the 2026 lists. The app marks them "Not in 2026 TNEA list".
+- Five new college codes have no published name in the seat matrix.
+- Seat counts shown are from 2025.
 - The look-alike lists are partly hand-written and partly automatic, so some similar names may be missed.
 
 ## AI helper and privacy

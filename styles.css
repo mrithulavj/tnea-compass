@@ -50,7 +50,7 @@ h2 span { color: #87918a; font-size: .73em; font-weight: 500; }
 .muted-copy { color: var(--muted); font-size: 12px; margin: 8px 0 16px; }
 .badge, .step-badge { border-radius: 99px; padding: 6px 10px; font-size: 10px; background: #eff3ed; color: var(--green); white-space: nowrap; font-weight: 700; }
 .badge.muted { color: #727d75; }
-.data-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.data-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .data-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-width: 0; }
 .data-card b, .data-card span { display: block; }
 .data-card b { font: 700 11px "DM Sans", sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -239,3 +239,5 @@ h2 span { color: #87918a; font-size: .73em; font-weight: 500; }
   .code-note { border: 1px solid #ddd; }
   .list-item-main b { font-size: 12px; }
 }
+.college-metric .not-listed { display: block; font-size: 10px; line-height: 1.5; }
+.add-button:disabled { white-space: normal; }

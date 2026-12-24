@@ -1,7 +1,8 @@
 /* Chance thresholds are intentionally easy to find and edit. */
 const CHANCE_THRESHOLDS = Object.freeze({ safe: 2, target: -1, dream: -5, trendShift: 2 });
 const FILES = {
-  cutoffs: "cutoffs_2025_by_category.csv",
+  cutoffs: "cutoffs_2026_by_category.csv",
+  previous: "cutoffs_2025_by_category.csv",
   trends: "oc_trend_2017_2025.csv",
   colleges: "tn_engineering_colleges_master.csv"
 };
@@ -37,6 +38,7 @@ const state = {
   language: "ta",
   colleges: [],
   rows: [],
+  listedNow: new Set(),
   trends: new Map(),
   list: [],
   score: null,
@@ -61,6 +63,7 @@ const parseNumber = (value) => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 const formatNumber = (value) => Number.isInteger(value) ? String(value) : Number(value).toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+const rowSlug = (row) => row.slug || slugFromUrl(row.source_url);
 const linkedNumber = (value, url) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(value)}</a>`;
 const collegeName = (college) => college?.name || "College name not available in master file";
 const firstAddress = (college) => {
@@ -70,6 +73,9 @@ const firstAddress = (college) => {
   const afterName = at < 0 ? address : address.slice(at + 1).trim();
   return afterName.replace(/,?\s*(?:\w+\s+)?District[-\s].*$/i, "").replace(/\b\d{6}\b/g, "").replace(/[,\s.-]+$/, "").trim() || address;
 };
+// A college with no row at all in the 2026 allotment lists cannot be chosen in the list below.
+const notListed = (code) => Boolean(code) && !state.listedNow.has(code);
+const notListedText = () => text("2026 TNEA பட்டியலில் இல்லை / Not in 2026 TNEA list", "Not in 2026 TNEA list");
 const categoryLabel = (category) => category === "MBC" ? "MBC/DNC" : category;
 const chanceLabel = (label) => {
   const values = {
@@ -95,7 +101,7 @@ function createCollegeIndex(masterRows, cutoffRows) {
   const codeBySlug = new Map();
   const nameBySlug = new Map();
   cutoffRows.forEach((row) => {
-    const slug = slugFromUrl(row.source_url);
+    const slug = rowSlug(row);
     if (slug && row.college_code) {
       codeBySlug.set(slug, row.college_code);
       if (!nameBySlug.has(slug)) nameBySlug.set(slug, row.college);
@@ -118,7 +124,7 @@ function createCollegeIndex(masterRows, cutoffRows) {
   const byCode = new Map(master.filter((college) => college.code).map((college) => [college.code, college]));
   const cutoffColleges = new Map();
   cutoffRows.forEach((row) => {
-    const slug = slugFromUrl(row.source_url);
+    const slug = rowSlug(row);
     const known = bySlug.get(slug) || byCode.get(row.college_code);
     if (!cutoffColleges.has(row.college_code)) {
       cutoffColleges.set(row.college_code, known || {
@@ -148,20 +154,29 @@ function setSelectOptions(select, options, firstText, keepValue = true) {
   if ([...select.options].some((option) => option.value === prior)) select.value = prior;
 }
 
-function prepareData(cutoffRows, trendRows, masterRows, headers) {
-  const { master, cutoffColleges } = createCollegeIndex(masterRows, cutoffRows);
+function prepareData(cutoffRows, previousRows, trendRows, masterRows, headers) {
+  // 2025 comes first so college names stay the same across years.
+  const allRows = [...previousRows, ...cutoffRows];
+  const { master, cutoffColleges } = createCollegeIndex(masterRows, allRows);
   const masterByCode = new Map(master.filter((college) => college.code).map((college) => [college.code, college]));
   state.colleges = master;
-  state.rows = cutoffRows.filter((row) => String(row.year) === "2025").map((row) => {
+  const keyOf = (row) => `${row.college_code}|${row.branch_code}|${row.category}`;
+  const current = new Map(cutoffRows.map((row) => [keyOf(row), row]));
+  const previous = new Map(previousRows.map((row) => [keyOf(row), row]));
+  state.rows = [...new Set([...current.keys(), ...previous.keys()])].map((key) => {
+    const last = previous.get(key);
+    const row = current.get(key) || { ...last, closing_mark: "" };
     const url = row.source_url;
     const college = masterByCode.get(row.college_code) || cutoffColleges.get(row.college_code);
     return {
       ...row,
       closing: parseNumber(row.closing_mark),
-      filled: parseNumber(row.seats_filled),
-      total: parseNumber(row.seats_total),
+      previous: parseNumber(last?.closing_mark),
+      previousUrl: last?.source_url || "",
+      filled: parseNumber(last?.seats_filled),
+      total: parseNumber(last?.seats_total),
       url,
-      college: college || { code: row.college_code, slug: slugFromUrl(url), name: row.college, shortName: row.college, address: "", district: "", autonomous: false, hasAutonomousValue: false, government: false, hasGovernmentValue: false }
+      college: college || { code: row.college_code, slug: rowSlug(row), name: row.college, shortName: row.college, address: "", district: "", autonomous: false, hasAutonomousValue: false, government: false, hasGovernmentValue: false }
     };
   });
   const byTrendKey = new Map();
@@ -173,8 +188,9 @@ function prepareData(cutoffRows, trendRows, masterRows, headers) {
     byTrendKey.get(key).set(year, mark);
   });
   state.trends = byTrendKey;
+  state.listedNow = new Set(cutoffRows.map((row) => row.college_code));
   const missing = master.filter((college) => !college.hasCutoffs);
-  renderDataCheck(cutoffRows.length, trendRows.length, masterRows.length, headers, missing);
+  renderDataCheck(cutoffRows.length, previousRows.length, trendRows.length, masterRows.length, headers, missing);
   const districts = [...new Set(state.rows.map((row) => row.college.district).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const districtOptions = districts.map((district) => [district, district]);
   const branches = branchOptions(state.rows);
@@ -185,11 +201,12 @@ function prepareData(cutoffRows, trendRows, masterRows, headers) {
   state.defaultBranch = branches.some(([code]) => code === "CS") ? "CS" : "";
 }
 
-function renderDataCheck(cutoffCount, trendCount, collegeCount, headers, missing) {
+function renderDataCheck(cutoffCount, previousCount, trendCount, collegeCount, headers, missing) {
   $("#data-check-badge").textContent = text("சரிபார்க்கப்பட்டது", "Files checked");
   $("#data-check-badge").classList.remove("muted");
   $("#data-check-content").innerHTML = [
-    ["cutoffs_2025_by_category.csv", cutoffCount, "closing marks · category / cutoff மதிப்பெண்கள்"],
+    ["cutoffs_2026_by_category.csv", cutoffCount, "2026 closing marks / cutoff மதிப்பெண்கள்"],
+    ["cutoffs_2025_by_category.csv", previousCount, "2025 closing marks and seats"],
     ["oc_trend_2017_2025.csv", trendCount, "OC branch-year rows / ஆண்டு வரிசைகள்"],
     ["tn_engineering_colleges_master.csv", collegeCount, "college identities / கல்லூரிகள்"]
   ].map(([name, count, note]) => `<div class="data-card"><b>${escapeHtml(name)}</b><span class="data-count">${count.toLocaleString("en-IN")}</span><small>${escapeHtml(note)}</small></div>`).join("");
@@ -210,7 +227,7 @@ function trendFor(row) {
   const latestYear = Math.max(...series.keys());
   const latest = series.get(latestYear);
   const previous = series.get(latestYear - 3);
-  if (previous == null || latestYear !== 2025) return { delta: null, text: text("போக்கு இல்லை", "No trend") };
+  if (previous == null || latestYear !== 2026) return { delta: null, text: text("போக்கு இல்லை", "No trend") };
   const delta = latest - previous;
   if (delta > CHANCE_THRESHOLDS.trendShift) return { delta, text: text("உயர்வு", "Rising") };
   if (delta < -CHANCE_THRESHOLDS.trendShift) return { delta, text: text("குறைவு", "Falling") };
@@ -317,10 +334,11 @@ function renderDisambiguation(query, candidates) {
     const row = findRow(college, branch, category);
     const identity = row?.url || college.sourceUrl || "#";
     const info = row ? chanceFor(row, state.score) : null;
-    const mark = row?.closing == null ? text("No data / தரவு இல்லை", "No data") : linkedNumber(`${formatNumber(row.closing)} / 200`, row.url);
-    const seats = row ? linkedNumber(`${row.filled ?? "—"} / ${row.total ?? "—"}`, row.url) : "—";
+    const mark = notListed(college.code) ? `${notListedText()}${row?.previous == null ? "" : ` · 2025: ${linkedNumber(formatNumber(row.previous), row.previousUrl)}`}`
+      : row?.closing == null ? text("No data / தரவு இல்லை", "No data") : linkedNumber(`${formatNumber(row.closing)} / 200`, row.url);
+    const seats = row?.total != null ? linkedNumber(`${row.filled ?? "—"} / ${row.total}`, row.previousUrl) : "—";
     const collegeCode = college.code ? `<a href="${escapeHtml(identity)}" target="_blank" rel="noopener">${escapeHtml(college.code)}</a>` : escapeHtml(text("குறியீடு தரவில் இல்லை", "Code not in supplied data"));
-    return `<article class="lookalike-card"><h4>${escapeHtml(college.name)}</h4><p>📍 ${escapeHtml(firstAddress(college))}</p><p>${escapeHtml(college.district || "மாவட்டம் இல்லை / District not listed")} · ${text("கல்லூரி குறியீடு / College code", "College code")} ${collegeCode} ${college.autonomous ? `<span class="mini-badge">${text("தன்னாட்சி / Autonomous", "Autonomous")}</span>` : ""}</p><p class="lookalike-mark">${mark} <span>· ${escapeHtml(info?.trend.text || "No trend")}</span></p><p>${text("இருக்கைகள் நிரம்பியது / மொத்தம்", "Seats filled / total")}: ${seats}</p></article>`;
+    return `<article class="lookalike-card"><h4>${escapeHtml(college.name)}</h4><p>📍 ${escapeHtml(firstAddress(college))}</p><p>${escapeHtml(college.district || "மாவட்டம் இல்லை / District not listed")} · ${text("கல்லூரி குறியீடு / College code", "College code")} ${collegeCode} ${college.autonomous ? `<span class="mini-badge">${text("தன்னாட்சி / Autonomous", "Autonomous")}</span>` : ""}</p><p class="lookalike-mark">${mark} <span>· ${escapeHtml(info?.trend.text || "No trend")}</span></p><p>${text("2025 இருக்கைகள் நிரம்பியது / மொத்தம்", "2025 seats filled / total")}: ${seats}</p></article>`;
   }).join("");
   $("#disambiguation").hidden = false;
   $("#disambiguation").innerHTML = `<p class="eyebrow">${text("ஒத்த பெயர் குழு · LOOK-ALIKE GROUP", "LOOK-ALIKE GROUP · SIMILAR NAMES")}</p><h3>${text("எந்தக் கல்லூரி? / Which one do you mean?", "Which one do you mean?")}</h3><p>${text("பெயரில் ஒரே சொற்கள் இருந்தாலும், வேறு கல்லூரி. ஊர், மாவட்டம், code சரிபார்க்கவும்.", "Same words in the name, but a different college. Area and district may differ; always check the code.")}</p><div class="lookalike-grid">${cards}</div>`;
@@ -393,19 +411,19 @@ function renderCards(entries) {
     const isAdded = state.list.some((item) => item.college_code === code && item.branch_code === row.branch_code);
     const listFull = state.list.length >= 25;
     const marginText = margin == null ? "—" : `${margin >= 0 ? "+" : ""}${formatNumber(margin)}`;
-    const closing = row.closing == null ? text("No data", "No data") : linkedNumber(`${formatNumber(row.closing)} / 200`, url);
+    const closing = notListed(code) ? `<span class="not-listed">${notListedText()}</span>` : row.closing == null ? text("No data", "No data") : linkedNumber(`${formatNumber(row.closing)} / 200`, url);
     const filled = row.filled == null ? "—" : `${formatNumber(row.filled)} / ${row.total == null ? "—" : formatNumber(row.total)}`;
-    const seats = row.filled == null && row.total == null ? "—" : linkedNumber(filled, url);
+    const seats = row.filled == null && row.total == null ? "—" : linkedNumber(filled, row.previousUrl);
     const codeLink = code ? linkedNumber(code, url) : `<span>${text("குறியீடு தரவில் இல்லை", "Code not in supplied data")}</span>`;
     const identity = `<div class="college-identity"><span class="college-name">${escapeHtml(fullName)}</span><span class="college-place">📍 ${escapeHtml(firstAddress(college))} · ${escapeHtml(college.district || text("மாவட்டம் இல்லை", "District not listed"))}${college.autonomous ? ` <span class="mini-badge">${text("தன்னாட்சி / Autonomous", "Autonomous")}</span>` : ""}</span><span class="college-codes">${text("கல்லூரி குறியீடு / College code", "College code")} ${codeLink}${college.code && college.code !== code ? ` · Master ${escapeHtml(college.code)}` : ""} · ${escapeHtml(college.district || "—")}</span></div>`;
     return `<article class="college-card" data-college-code="${escapeHtml(code)}" data-branch-code="${escapeHtml(row.branch_code)}" data-chance="${escapeHtml(label)}" data-margin="${margin == null ? "" : margin}" data-closing="${row.closing == null ? "" : row.closing}">
       ${identity}
       <div class="college-metric"><small>கிளை / Branch</small><span class="branch-title">${escapeHtml(row.branch_name)}<br><small>${escapeHtml(row.branch_code)}</small></span></div>
-      <div class="college-metric"><small>2025 cutoff / 2025 கட்ஆஃப்</small><strong>${closing}</strong></div>
+      <div class="college-metric"><small>2026 cutoff / 2026 கட்ஆஃப்</small><strong>${closing}</strong>${row.previous == null ? "" : `<small>2025: ${linkedNumber(formatNumber(row.previous), row.previousUrl)}</small>`}</div>
       <div class="college-metric"><small>உங்கள் margin / Student margin</small><strong>${margin == null ? "—" : linkedNumber(marginText, url)}</strong></div>
-      <div class="college-metric"><small>நிரம்பிய இருக்கைகள் / மொத்தம் · Seats filled / total</small><strong>${seats}</strong></div>
+      <div class="college-metric"><small>2025 இருக்கைகள் · நிரம்பியது / மொத்தம் · Seats filled / total</small><strong>${seats}</strong></div>
       <div class="college-metric"><small>OC போக்கு · 3 ஆண்டுகள் / OC trend · 3 years</small><span class="chance ${label.toLowerCase().replace(" ", "-")}">${escapeHtml(chanceLabel(label))}</span><span class="trend-reason">${escapeHtml(trend.text)}${reason ? ` · ${linkedNumber(reason, url)}` : ""}</span></div>
-      <button class="add-button" type="button" data-add-code="${escapeHtml(code)}" data-add-branch="${escapeHtml(row.branch_code)}"${isAdded || !code || listFull ? " disabled" : ""}>${isAdded ? text("சேர்த்துவிட்டீர்கள்", "Added") : listFull ? text("பட்டியல் நிறைந்தது", "List full") : text("+ பட்டியலில் சேர்", "+ Add to My List")}</button>
+      <button class="add-button" type="button" data-add-code="${escapeHtml(code)}" data-add-branch="${escapeHtml(row.branch_code)}"${isAdded || !code || listFull || notListed(code) ? " disabled" : ""}>${isAdded ? text("சேர்த்துவிட்டீர்கள்", "Added") : notListed(code) ? text("சேர்க்க முடியாது / Unavailable", "Unavailable") : listFull ? text("பட்டியல் நிறைந்தது", "List full") : text("+ பட்டியலில் சேர்", "+ Add to My List")}</button>
     </article>`;
   }).join("");
 }
@@ -446,7 +464,7 @@ function downloadCsv() {
   if (!state.list.length) return;
   const records = [
     ["TNEA Compass — என் விருப்பங்கள் / My choices"],
-    ["கல்லூரி குறியீடு / College code", "கல்லூரி பெயர் / College name", "ஊர் / Area", "மாவட்டம் / District", "கிளை குறியீடு / Branch code", "கிளை பெயர் / Branch name", "2025 cutoff / closing mark", "பிரிவு / Category", "வாய்ப்பு / Chance", "source_url"],
+    ["கல்லூரி குறியீடு / College code", "கல்லூரி பெயர் / College name", "ஊர் / Area", "மாவட்டம் / District", "கிளை குறியீடு / Branch code", "கிளை பெயர் / Branch name", "2026 cutoff / closing mark", "பிரிவு / Category", "வாய்ப்பு / Chance", "source_url"],
     ...state.list.map((item) => [
       item.college_code, item.college_name, item.address, item.district, item.branch_code, item.branch_name,
       item.closing == null ? "No data" : formatNumber(item.closing), categoryLabel(item.row.category), item.chance, item.url
@@ -505,8 +523,8 @@ function makeAiContext(question) {
       area: firstAddress(row.college), district: row.college.district || null,
       autonomous: row.college.hasAutonomousValue ? row.college.autonomous : null,
       branch_code: row.branch_code, branch_name: row.branch_name, category: row.category,
-      year: 2025, closing_mark: row.closing, chance: chance.label, trend: chance.trend.text,
-      seats_filled: row.filled, seats_total: row.total, source_url: row.url
+      year: 2026, in_2026_tnea_list: !notListed(row.college_code), closing_mark: row.closing, closing_mark_2025: row.previous, source_url_2025: row.previousUrl || null, chance: chance.label, trend: chance.trend.text,
+      seats_filled_2025: row.filled, seats_total_2025: row.total, source_url: row.url
     };
   });
 }
@@ -657,11 +675,11 @@ async function start() {
   installEvents();
   try {
     if (!window.Papa) throw new Error("PapaParse could not be loaded. Check your internet connection and reload.");
-    const [cutoffs, trends, colleges] = await Promise.all([
-      loadCsv(FILES.cutoffs), loadCsv(FILES.trends), loadCsv(FILES.colleges)
+    const [cutoffs, previous, trends, colleges] = await Promise.all([
+      loadCsv(FILES.cutoffs), loadCsv(FILES.previous), loadCsv(FILES.trends), loadCsv(FILES.colleges)
     ]);
-    prepareData(cutoffs.rows, trends.rows, colleges.rows, {
-      [FILES.cutoffs]: cutoffs.columns, [FILES.trends]: trends.columns, [FILES.colleges]: colleges.columns
+    prepareData(cutoffs.rows, previous.rows, trends.rows, colleges.rows, {
+      [FILES.cutoffs]: cutoffs.columns, [FILES.previous]: previous.columns, [FILES.trends]: trends.columns, [FILES.colleges]: colleges.columns
     });
   } catch (error) {
     $("#data-status").classList.add("error");
