@@ -1,6 +1,6 @@
 # TNEA Compass · TNEA திசைகாட்டி
 
-**A Python data-extraction project: similar college names shouldn't cost a student their seat.**
+**A Python web scraping and PDF data-extraction project: similar college names shouldn't cost a student their seat.**
 
 TNEA Compass is a Tamil + English cutoff dashboard for Tamil Nadu engineering admissions (TNEA). It helps students, especially first-generation applicants without paid counselling, tell look-alike colleges apart before they fill in their choice list.
 
