@@ -81,8 +81,9 @@ function renderLookup() {
   const alias = aliasMatches(q);
   const found = collegesWithData().filter((college) => alias
     ? alias.test(normalizedCollegeName(college), college)
-    : norm(`${college.name} ${college.shortName} ${college.district} ${college.code}`).includes(q));
-  $("#lookup-results").innerHTML = found.slice(0, 12).map(collegeTile).join("")
+    : matchesQuery(college, q));
+  const district = districtFor(q);
+  $("#lookup-results").innerHTML = found.slice(0, district ? 100 : 12).map(collegeTile).join("")
     || `<p class="empty-state">${text("பொருத்தம் இல்லை.", "No college found.")}</p>`;
 }
 
@@ -150,6 +151,15 @@ function closeDrawer() {
   drawerOpener?.focus();
 }
 
+/* Many "Chennai" colleges sit in the neighbouring districts, so offer those too. */
+const NEARBY = { Chennai: ["Chengalpattu", "Kancheepuram", "Thiruvallur"] };
+function renderDistrictNote(district) {
+  $("#district-note").hidden = !district;
+  if (!district) return;
+  $("#district-note").innerHTML = `<span>${text(`${escapeHtml(district)} மாவட்டக் கல்லூரிகள் மட்டும்.`, `Showing colleges in ${escapeHtml(district)} district only.`)}</span>
+    ${(NEARBY[district] || []).map((name) => `<button type="button" class="chip" data-district="${name}">+ ${name}</button>`).join("")}`;
+}
+
 function renderTiles(counts) {
   const tiles = [["Safe", "+2 மேல்", "+2 or more"], ["Target", "−1 முதல் +2", "−1 to +2"], ["Dream", "−5 முதல் −1", "−5 to −1"], ["Unlikely", "−5 கீழ்", "below −5"]];
   $("#chance-tiles").innerHTML = tiles.map(([label, ta, en]) => `<button type="button" class="tile ${label.toLowerCase()}" data-chance-tile="${label}" aria-pressed="${$("#filter-chance").value === label}">
@@ -179,6 +189,8 @@ document.addEventListener("click", (event) => {
   const group = event.target.closest("[data-group]");
   const tile = event.target.closest("[data-chance-tile]");
   const add = event.target.closest("[data-drawer-add]");
+  const near = event.target.closest("[data-district]");
+  if (near) { $("#search-input").value = near.dataset.district; state.visibleCount = 48; updateResults(); }
   if (open) openDrawer(open.dataset.open);
   if (group) { namesake = Number(group.dataset.group); renderNamesakes(); }
   if (tile) {

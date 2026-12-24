@@ -72,6 +72,39 @@ const tidyName = (name) => {
   const end = value.match(/^.*?(\(Autonomous[^)]*\)|\b(CEG|ACT|MIT) Campus)/i);
   return end ? end[0] : value.replace(/,.*$|\s+\S+\s+District\b.*$/i, "").trim() || value;
 };
+// Names the source files run together with the street address, by college code or slug.
+const NAME_FIXES = {
+  "ariyalur-engineering-college-nh-227-trichy-chithambaram": "Ariyalur Engineering College",
+  "3016": "University College of Engineering Ariyalur",
+  "shree-motilal-kanhaiyalal-fomra-institute-of-technology": "Shree Motilal Kanhaiyalal Fomra Institute of Technology",
+  "1321": "Central Institute of Petrochemicals Engineering and Technology (CIPET)",
+  "chennai-institute-of-technology-and-applied-research": "Chennai Institute of Technology and Applied Research",
+  "s-k-r-engineering-college-poonamallee-chennai": "S K R Engineering College",
+  "3": "School of Architecture and Planning, Anna University",
+  "2025": "Anna University Regional Campus - Coimbatore",
+  "5": "Annamalai University Faculty of Engineering and Technology",
+  "3019": "University College of Engineering Panruti",
+  "2369": "Government College of Engineering Dharmapuri",
+  "5022": "University College of Engineering Dindigul",
+  "2709": "Government College of Engineering Erode (formerly IRTT)",
+  "1026": "University College of Engineering Kancheepuram",
+  "amrita-college-of-engineering-and-technology-erachakulam": "Amrita College of Engineering and Technology",
+  "4023": "University College of Engineering Nagercoil",
+  "5010": "Anna University Regional Campus - Madurai",
+  "sembodai-rukmani-varatharajan-engineering-college-sembodai": "Sembodai Rukmani Varatharajan Engineering College",
+  "muthayammal-college-of-engineering-kakkaveri": "Muthayammal College of Engineering",
+  "vivekanandha-college-of-technology-for-women-sathinaickenpalayam": "Vivekanandha College of Technology for Women",
+  "2343": "Indian Institute of Handloom Technology",
+  "3464": "Government College of Engineering Sengipatti, Thanjavur",
+  "3021": "University College of Engineering Pattukkottai",
+  "5009": "Government College of Engineering Bodinayakanur",
+  "1015": "University College of Engineering Arni",
+  "4024": "University V.O.C. College of Engineering Thoothukudi",
+  "3795": "SRM TRP Engineering College",
+  "4020": "Anna University Regional Campus - Tirunelveli",
+  "sri-nandhanam-college-of-engineering-and-technology": "Sri Nandhanam College of Engineering and Technology",
+  "1014": "University College of Engineering Tindivanam"
+};
 const collegeName = (college) => college?.name || "College name not available in master file";
 const firstAddress = (college) => {
   if (!college?.address) return "Area not listed";
@@ -118,7 +151,7 @@ function createCollegeIndex(masterRows, cutoffRows) {
   const master = masterRows.map((row) => ({
     code: codeBySlug.get(row.tneahelp_slug) || "",
     slug: row.tneahelp_slug,
-    name: tidyName(nameBySlug.get(row.tneahelp_slug) || row.college_name_short || row.full_name_and_address),
+    name: NAME_FIXES[codeBySlug.get(row.tneahelp_slug)] || NAME_FIXES[row.tneahelp_slug] || tidyName(nameBySlug.get(row.tneahelp_slug) || row.college_name_short || row.full_name_and_address),
     shortName: row.college_name_short,
     address: row.full_name_and_address,
     sourceUrl: row.tneahelp_url,
@@ -303,6 +336,15 @@ function autoLookalikes(college) {
     return candidatePrefix === prefix || closeName(candidate.name);
   });
 }
+// Search looks at names, district, code and branch, never at street addresses:
+// "Chennai-Kumbakonam Highway" must not put a Cuddalore college under Chennai.
+const districtFor = (query) => state.colleges.map((college) => college.district).find((name) => name && norm(name) === norm(query)) || "";
+function matchesQuery(college, query, extra = "") {
+  const district = districtFor(query);
+  if (district) return college.district === district;
+  const haystack = norm(`${college.name} ${college.district} ${college.code} ${extra}`);
+  return haystack.includes(norm(query)) || haystack.replace(/\s/g, "").includes(norm(query).replace(/\s/g, ""));
+}
 function lookalikeMembers(college) {
   const curated = ALIASES.flatMap((alias) => getAliasCandidates(alias));
   const automatic = autoLookalikes(college);
@@ -344,7 +386,7 @@ function renderDisambiguation(query, candidates) {
     const info = row ? chanceFor(row, state.score) : null;
     const mark = notListed(college.code) ? `${notListedText()}${row?.previous == null ? "" : ` · 2025: ${linkedNumber(formatNumber(row.previous), row.previousUrl)}`}`
       : row?.closing == null ? text("தரவு இல்லை", "No data") : linkedNumber(`${formatNumber(row.closing)} / 200`, row.url);
-    const seats = row?.total != null ? linkedNumber(`${row.filled ?? "—"} / ${row.total}`, row.previousUrl) : "—";
+    const seats = row?.total != null ? escapeHtml(`${row.filled ?? "—"} / ${row.total}`) : "—";
     const collegeCode = college.code ? `<a href="${escapeHtml(identity)}" target="_blank" rel="noopener">${escapeHtml(college.code)}</a>` : escapeHtml(text("குறியீடு தரவில் இல்லை", "Code not in supplied data"));
     return `<article class="lookalike-card"><h4>${escapeHtml(college.name)}</h4><p>📍 ${escapeHtml(firstAddress(college))}</p><p>${escapeHtml(college.district || text("மாவட்டம் இல்லை", "District not listed"))} · ${text("கல்லூரி குறியீடு / College code", "College code")} ${collegeCode} ${college.autonomous ? `<span class="mini-badge">${text("தன்னாட்சி / Autonomous", "Autonomous")}</span>` : ""}</p><p class="lookalike-mark">${mark} <span>· ${escapeHtml(info?.trend.text || "No trend")}</span></p><p>${text("2025 இருக்கைகள் நிரம்பியது/மொத்தம்", "2025 seats filled / total")}: ${seats}</p></article>`;
   }).join("");
@@ -371,8 +413,7 @@ function updateResults() {
     if (type === "autonomous" && !row.college.autonomous) return false;
     if (type === "non-autonomous" && row.college.autonomous) return false;
     if (alias) return aliasCodes.has(row.college_code);
-    const searchable = norm(`${row.college.name} ${row.college.shortName} ${row.college.district} ${row.branch_code} ${row.branch_name} ${row.college.code}`);
-    if (q && !searchable.includes(q) && !searchable.replace(/\s/g, "").includes(q.replace(/\s/g, ""))) return false;
+    if (q && !matchesQuery(row.college, query, `${row.branch_code} ${row.branch_name}`)) return false;
     return true;
   }).map((row) => ({ row, ...chanceFor(row, state.score) }));
   if (alias) {
@@ -402,10 +443,11 @@ function updateResults() {
   state.displayedEntries = rows;
   $("#results-summary").textContent = `${text("உங்கள் cutoff", "Your cutoff")}: ${formatNumber(state.score)} / 200 · ${categoryLabel(state.category)}`;
   $("#result-count").textContent = `${rows.length.toLocaleString("en-IN")} ${text("கல்லூரி + கிளை", "college + branch options")}`;
+  renderDistrictNote(districtFor(query));
   $("#alias-warning").hidden = !(alias && alias.warning);
   $("#alias-warning").innerHTML = alias?.warning ? `<span class="callout-icon">!</span><span>${escapeHtml(alias.warning.split(" / ")[state.language === "ta" ? 1 : 0])}</span>` : "";
   const nameMatches = rows.map((entry) => entry.row.college)
-    .filter((college) => alias || (q.length >= 3 && normalizedCollegeName(college).includes(q)));
+    .filter((college) => alias || (q.length >= 3 && !districtFor(query) && norm(college.name).includes(q)));
   if (nameMatches.length) renderDisambiguation(query, nameMatches);
   else $("#disambiguation").hidden = true;
   renderCards(rows.slice(0, state.visibleCount));
@@ -424,7 +466,7 @@ function renderCards(entries) {
     const listFull = state.list.length >= 25;
     const tone = label.toLowerCase().replace(" ", "-");
     const closing = notListed(code) ? `<span class="not-listed">${notListedText()}</span>` : row.closing == null ? "—" : linkedNumber(formatNumber(row.closing), url);
-    const seats = row.filled == null && row.total == null ? "—" : linkedNumber(`${row.filled ?? "—"}/${row.total ?? "—"}`, row.previousUrl);
+    const seats = row.filled == null && row.total == null ? "—" : escapeHtml(`${row.filled ?? "—"}/${row.total ?? "—"}`);
     return `<article class="college-card ${tone}" data-college-code="${escapeHtml(code)}" data-branch-code="${escapeHtml(row.branch_code)}">
       <div class="card-top"><span class="chance ${tone}">${escapeHtml(chanceLabel(label))}</span><span class="code">${text("குறியீடு", "Code")} ${code ? linkedNumber(code, url) : "—"}</span></div>
       <div><h3 class="college-name">${escapeHtml(collegeName(college))}</h3><span class="college-place">📍 ${escapeHtml(college.district || firstAddress(college))}${college.autonomous ? ` · ${text("தன்னாட்சி", "Autonomous")}` : ""}</span></div>
@@ -537,7 +579,7 @@ function makeAiContext(question) {
     if (mentionedAliases.length && !aliasCodes.has(row.college_code)) return false;
     if (district && row.college.district !== district) return false;
     if (!mentionedAliases.length && !district && nameTerms.some((term) => /[a-z]/.test(term)) &&
-        !nameTerms.some((term) => norm(`${row.college.name} ${row.college.shortName}`).includes(term))) return false;
+        !nameTerms.some((term) => norm(row.college.name).includes(term))) return false;
     return true;
   }).slice(0, 30);
   return relevant.map((row) => {

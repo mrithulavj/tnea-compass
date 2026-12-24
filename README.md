@@ -16,7 +16,7 @@ Searching a confusing name shows the look-alikes side by side, with area, distri
 
 ## The Python data pipeline
 
-[`scripts/fetch_2026_allotments.py`](scripts/fetch_2026_allotments.py) downloads the official TNEA 2026 allotment lists and turns about 127,000 rows of PDF tables into the dataset the dashboard reads.
+[`scripts/fetch_allotments.py`](scripts/fetch_allotments.py) downloads the official TNEA 2025 and 2026 allotment lists and turns about 257,000 rows of PDF tables into the dataset the dashboard reads.
 
 ```
 official PDFs → requests → pdftotext / pdfplumber → validation → CSV datasets → dashboard
@@ -24,7 +24,7 @@ official PDFs → requests → pdftotext / pdfplumber → validation → CSV dat
 
 | Step | What the script does |
 | --- | --- |
-| Download | Gets the three general academic round lists and the seat matrix from `static.tneaonline.org` |
+| Download | Gets the three general academic round lists of each year and the seat matrix from `static.tneaonline.org` |
 | Parse | Reads each allotment row, and takes new college and branch names from the seat matrix |
 | Validate | Stops if a row is missing, out of order or has an unknown community |
 | Calculate | Takes the lowest mark allotted per college, branch and community across the three rounds |
@@ -35,7 +35,7 @@ pip install -r requirements.txt
 ```
 
 ```bash
-python3 scripts/fetch_2026_allotments.py
+python3 scripts/fetch_allotments.py
 ```
 
 It also needs `pdftotext` (the `poppler-utils` package).
@@ -90,19 +90,25 @@ If the college's OC closing mark rose by more than 2 marks over three years, the
 | File | Contents | Source |
 | --- | --- | --- |
 | `cutoffs_2026_by_category.csv` | 23,338 rows, 419 colleges | Official TNEA 2026 allotment lists |
-| `cutoffs_2025_by_category.csv` | 23,114 rows of 2025 closing marks and seats | TNEAhelp |
-| `oc_trend_2017_2025.csv` | OC closing marks, 2017–2026 | TNEAhelp, plus official lists for 2026 |
-| `tn_engineering_colleges_master.csv` | 447 colleges: district, address, type | TNEAhelp |
+| `cutoffs_2025_by_category.csv` | 23,114 rows of 2025 closing marks and seats | Marks: official lists. Seats: TNEAhelp |
+| `oc_trend_2017_2025.csv` | OC closing marks, 2017–2026 | TNEAhelp to 2024, official lists for 2025–2026 |
+| `tn_engineering_colleges_master.csv` | 450 colleges: district, address, type | TNEAhelp, three added from the seat matrix |
 
 ## Limitations
 
 - **Past cutoffs do not guarantee admission.** Always confirm the college code and details on [tneaonline.org](https://tneaonline.org).
-- 2026 marks come from provisional allotment lists for rounds 1–3. Supplementary counselling, the 7.5% government-school quota, vocational and special categories are not included.
-- 2025 and 2026 come from different sources, so compare year-to-year changes with caution.
+- 2025 and 2026 marks come from provisional allotment lists for rounds 1–3. Supplementary counselling, the 7.5% government-school quota, vocational and special categories are not included.
+- Seat counts and the 2017–2024 trend have not been checked against official lists.
 - 15 colleges in the 2025 data, including SSN, are not in the 2026 lists. The app marks them "Not in 2026 TNEA list".
 - Five new college codes have no published name in the seat matrix.
 - Seat counts shown are from 2025.
 - The look-alike lists are partly hand-written and partly automatic, so some similar names may be missed.
+
+## How the data was checked
+
+- The 2025 marks in the TNEAhelp file matched the official lists on the same 14,910 college, branch and community entries: 99.8% identical, the rest differing only by rounding. The official figures are now used.
+- The 2026 marks were recalculated with a second PDF engine, with no differences across 14,344 entries.
+- College codes and names agree with the official 2026 seat matrix.
 
 ## AI helper and privacy
 

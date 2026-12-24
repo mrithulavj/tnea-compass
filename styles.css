@@ -130,6 +130,7 @@ h2 { font-size: 26px; }
 .load-more { margin-top: 14px; }
 .empty-state { text-align: center; padding: 28px; border: 1px dashed #c8c2b2; border-radius: 14px; color: var(--muted); }
 
+.district-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; font-size: 14px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
 .chip { border: 1px solid var(--line); background: var(--card); border-radius: 99px; min-height: 40px; padding: 6px 15px; font-size: 14px; font-weight: 700; }
 .chip[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
